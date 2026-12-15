@@ -1,0 +1,33 @@
+# Local development services. Run: docker compose up -d
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: rfq-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: rfq_app
+      MYSQL_USER: rfq
+      MYSQL_PASSWORD: rfq_local_pw
+    ports:
+      - "3306:3306"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - rfq_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Optional: catches every outgoing email locally (UI at http://localhost:8025)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: rfq-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  rfq_mysql_data:
