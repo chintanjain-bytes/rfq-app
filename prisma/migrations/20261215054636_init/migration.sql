@@ -57,7 +57,7 @@ CREATE TABLE `shop_settings` (
     `nextQuoteNumber` INTEGER NOT NULL DEFAULT 1001,
     `quoteExpiryDays` INTEGER NOT NULL DEFAULT 14,
     `guestQuotesEnabled` BOOLEAN NOT NULL DEFAULT true,
-    `successMessage` TEXT NOT NULL DEFAULT 'Thanks! We received your request and will get back to you shortly.',
+    `successMessage` TEXT NOT NULL,
     `onboardingCompleted` BOOLEAN NOT NULL DEFAULT false,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,

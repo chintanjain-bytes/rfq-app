@@ -4,6 +4,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { sendEmail } from "../services/email.server";
+import { testEmail } from "../services/emails.server";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,11 +31,13 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
   if (intent === "test") {
     const to = shop.settings?.notificationEmail || shop.email;
     if (!to) return { ok: false, message: "Save a notification email first." };
+    const template = testEmail(shop.name ?? shop.shopDomain);
     const result = await sendEmail({
       template: "test_email",
       to,
-      subject: "RFQ app – test email",
-      html: `<p>This is a test email from the RFQ app for <b>${shop.name ?? shop.shopDomain}</b>.</p>`,
+      subject: template.subject,
+      html: template.html,
+      text: template.text,
       shopId: shop.id,
     });
     return result.ok
@@ -55,7 +58,13 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<ActionRes
 
   await db.shopSettings.upsert({
     where: { shopId: shop.id },
-    create: { shopId: shop.id, notificationEmail, replyToEmail: replyToEmail || null, fromName: fromName || null },
+    create: {
+      shopId: shop.id,
+      notificationEmail,
+      replyToEmail: replyToEmail || null,
+      fromName: fromName || null,
+      successMessage: "Thanks! We received your request and will get back to you shortly.",
+    },
     update: { notificationEmail, replyToEmail: replyToEmail || null, fromName: fromName || null },
   });
   return { ok: true, message: "Settings saved." };

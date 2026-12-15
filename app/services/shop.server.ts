@@ -1,6 +1,9 @@
 import type { Session } from "@shopify/shopify-api";
 import db from "../db.server";
 
+const DEFAULT_SUCCESS_MESSAGE =
+  "Thanks! We received your request and will get back to you shortly.";
+
 // Minimal shape of the `admin` client we use (avoids coupling to the library's internal types).
 type AdminClient = {
   graphql: (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>;
@@ -65,7 +68,11 @@ export async function onShopAuthenticated(session: Session, admin: AdminClient) 
   // Settings row is created once and survives uninstall/reinstall.
   await db.shopSettings.upsert({
     where: { shopId: shop.id },
-    create: { shopId: shop.id, notificationEmail: shop.email },
+    create: {
+      shopId: shop.id,
+      notificationEmail: shop.email,
+      successMessage: DEFAULT_SUCCESS_MESSAGE,
+    },
     update: {},
   });
 
@@ -109,12 +116,32 @@ export async function markShopUninstalled(shopDomain: string, triggeredAt: Date 
 
   await db.session.deleteMany({ where: { shop: shopDomain } });
 
-  if (shop && shop.status !== "UNINSTALLED") {
-    await db.shop.update({
-      where: { id: shop.id },
-      data: { status: "UNINSTALLED", uninstalledAt: new Date() },
+  await db.shop.upsert({
+    where: { shopDomain },
+    create: {
+      shopDomain,
+      status: "UNINSTALLED",
+      uninstalledAt: new Date(),
+      isDevelopmentShop: true,
+    },
+    update: {
+      status: "UNINSTALLED",
+      uninstalledAt: new Date(),
+    },
+  });
+
+  const updatedShop = await db.shop.findUnique({ where: { shopDomain } });
+  if (updatedShop) {
+    await db.shopSettings.upsert({
+      where: { shopId: updatedShop.id },
+      create: {
+        shopId: updatedShop.id,
+        successMessage: "Thanks! We received your request and will get back to you shortly.",
+      },
+      update: {},
     });
   }
+
   return { skipped: false as const };
 }
 

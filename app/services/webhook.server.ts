@@ -19,8 +19,10 @@ export async function handleWebhook(
 
   const webhookId =
     request.headers.get("X-Shopify-Webhook-Id") ??
-    request.headers.get("X-Shopify-Event-Id") ??
-    `${webhook.topic}:${webhook.shop}:${Date.now()}`;
+    request.headers.get("X-Shopify-Event-Id");
+  if (!webhookId) {
+    return new Response("Missing Shopify webhook id", { status: 400 });
+  }
   const triggeredAtHeader = request.headers.get("X-Shopify-Triggered-At");
   const triggeredAt = triggeredAtHeader ? new Date(triggeredAtHeader) : null;
 
@@ -29,18 +31,18 @@ export async function handleWebhook(
     return new Response(null, { status: 200 }); // duplicate delivery
   }
 
-  await db.webhookEvent.upsert({
-    where: { webhookId },
-    create: {
-      webhookId,
-      topic: webhook.topic,
-      shopDomain: webhook.shop,
-      triggeredAt: triggeredAt && !Number.isNaN(triggeredAt.getTime()) ? triggeredAt : null,
-    },
-    update: { attempts: { increment: 1 } },
-  });
-
   try {
+    await db.webhookEvent.upsert({
+      where: { webhookId },
+      create: {
+        webhookId,
+        topic: webhook.topic,
+        shopDomain: webhook.shop,
+        triggeredAt: triggeredAt && !Number.isNaN(triggeredAt.getTime()) ? triggeredAt : null,
+      },
+      update: { attempts: { increment: 1 } },
+    });
+
     const outcome = await handler(webhook, {
       triggeredAt: triggeredAt && !Number.isNaN(triggeredAt.getTime()) ? triggeredAt : null,
     });

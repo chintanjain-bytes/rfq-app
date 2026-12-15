@@ -89,7 +89,7 @@ model ShopSettings {
   nextQuoteNumber     Int      @default(1001)
   quoteExpiryDays     Int      @default(14)
   guestQuotesEnabled  Boolean  @default(true)
-  successMessage      String   @default("Thanks! We received your request and will get back to you shortly.") @db.Text
+  successMessage      String   @db.Text
   onboardingCompleted Boolean  @default(false)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt

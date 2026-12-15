@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import db from "../db.server";
 import { sendEmail } from "./email.server";
 import { redactShop } from "./shop.server";
+import { customerDataRequestEmail } from "./emails.server";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -74,16 +75,25 @@ export async function handleDataRequest(shopDomain: string, payload: DataRequest
   if (!to) throw new Error("No merchant email available to deliver the data export");
 
   const exportJson = JSON.stringify({ customer: { id: customer.id, email: customer.email }, quotes }, null, 2);
+  const template = customerDataRequestEmail(shop.name ?? shop.shopDomain, shopDomain);
+  const requestId = payload.data_request?.id != null ? String(payload.data_request.id) : "";
+  const subject = requestId ? `Customer data request ${requestId}` : template.subject;
   const result = await sendEmail({
     template: "customer_data_request",
     to,
-    subject: `Customer data request ${payload.data_request?.id ?? ""}`.trim(),
-    html: `<p>A customer asked for a copy of the personal data stored by the RFQ app for <b>${shop.name ?? shopDomain}</b>.</p>
-           <p>The export is attached as JSON. Please send it to the customer.</p>`,
+    subject,
+    html: template.html,
+    text: template.text,
     shopId: shop.id,
     attachments: [{ filename: "customer-data.json", content: exportJson, contentType: "application/json" }],
   });
-  if (!result.ok) throw new Error(`Could not email data export: ${result.error}`); // 500 → Shopify retries
+  if (!result.ok) {
+    await db.complianceRequest.update({
+      where: { id: record.id },
+      data: { status: "FAILED", completedAt: new Date(), note: "Could not email customer data export." },
+    });
+    throw new Error(`Could not email data export: ${result.error}`); // 500 → Shopify retries
+  }
 
   await db.complianceRequest.update({
     where: { id: record.id },

@@ -40,6 +40,8 @@ export async function sendEmail(input: SendEmailInput): Promise<{ ok: boolean; e
   const subject = override && override !== input.to ? `[DEV → ${input.to}] ${input.subject}` : input.subject;
 
   try {
+    if (!input.to.trim()) throw new Error("Email recipient is empty");
+    if (!subject.trim()) throw new Error("Email subject is empty");
     if (!env.smtp.host) throw new Error("SMTP_HOST is not configured");
 
     const info = await getTransporter().sendMail({

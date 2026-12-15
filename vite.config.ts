@@ -37,7 +37,12 @@ if (host === "localhost") {
 
 export default defineConfig({
   server: {
-    allowedHosts: [host],
+    allowedHosts: [
+      "localhost",
+      "127.0.0.1",
+      host,
+      ".trycloudflare.com",
+    ],
     cors: {
       preflightContinue: true,
     },
